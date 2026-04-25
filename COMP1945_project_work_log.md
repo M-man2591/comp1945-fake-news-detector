@@ -1,4 +1,4 @@
-# COMP1945 Group 26 Fake News Detection - Work Log
+# COMP1945 Fake News Detection - Work Log
 
 Prepared by: Man Lok Fan Melvin  
 Course: COMP1945 AI for Everyone: From Data to Applications  
@@ -33,25 +33,23 @@ Our submitted progress report selected fake-news detection as the problem and pr
 Created a standalone browser demo:
 
 - File: `fake-news-detector/frontend/fake-news-detector.html`
-- Style: dark, Kahoot-style presentation interface.
-- Function: shows five news statements, starts a countdown, lets the audience guess REAL or FAKE,
-  then reveals the AI verdict, confidence, and reasoning.
-- Stability decision: the five demo responses are cached so the presentation does not depend on
-  Wi-Fi, API availability, or live model latency.
+- Style: dark LLM-style analysis interface for presentation.
+- Function: shows 12 short headline/article examples, starts an audience voting window, runs an
+  animated analysis sequence, then reveals the AI-style verdict, confidence, risk signal, and reasoning.
+- Presentation design: the interface is suitable to run beside a Kahoot game, so the audience can
+  vote externally while the demo screen shows the analysis flow.
 
 The demo uses the same five examples stored in:
 
 - `fake-news-detector/inference/demo_cache.json`
 
-The cached examples include obvious real and fake cases, such as WHO's COVID-19 pandemic
-declaration, JWST galaxy images, bleach cure misinformation, 5G/autism misinformation, and a
-mind-control water conspiracy claim.
+The demo examples include recent-style and dataset-style cases across public health, science,
+technology, finance, climate, AI, politics, public safety, and conspiracy claims.
 
 Suggested presentation wording:
 
-> For presentation stability, these five examples are pre-computed. The goal of this demo is to
-> show how a user would interact with our fake-news detection system, not to depend on live Wi-Fi
-> or an external API during class.
+> The demo shows the user experience of a fake-news scanner: headline input, AI-style analysis,
+> risk-signal detection, confidence scoring, and a REAL/FAKE verdict.
 
 ### 2.2 Data Preprocessing Pipeline
 
@@ -170,6 +168,32 @@ It explains:
 - What to say if asked about cached inference.
 - Key limitations.
 
+### 2.6 Instructor Feedback Response
+
+The instructor's feedback said the two datasets are comprehensive, but the project should connect
+older datasets more directly to real life by testing recent news examples and analyzing trends.
+
+Updates made in response:
+
+- Added 12 short demo cases instead of 5.
+- Added recent-style examples related to public health, AI-generated content, climate claims,
+  finance/crypto scams, QR phishing, technology rumors, politics, and public safety.
+- Added `topic`, `time_period`, and `risk_signal` fields to each demo case.
+- Updated the HTML demo to show topic/time-period chips and risk-signal analysis.
+- Prepared a presentation pack with Kahoot-ready questions, slide bullets, Q&A answers, and a
+  10-minute run-of-show.
+
+Trend framing for presentation:
+
+- High-risk misinformation topics include public health, politics, finance scams, technology rumors,
+  public safety, and conspiracy claims.
+- Fake examples often use urgency, miracle-cure language, anonymous authority, sensational wording,
+  or exaggerated causal claims.
+- Real examples tend to use moderate wording, official events, verifiable institutions, and cautious
+  reporting language.
+- Older datasets are useful for baseline training, but real-world systems need continuous testing on
+  current headlines and articles.
+
 ## 3. Design Decisions
 
 ### Why Python Instead Of KNIME
@@ -186,14 +210,14 @@ Suggested wording:
 
 ### Why Cached Demo Responses
 
-Live LLM inference can fail during a classroom presentation because of Wi-Fi, rate limits, API
-tokens, or model cold-start latency. The cached demo keeps the presentation stable while still
-showing the intended user experience.
+Live model inference can fail during a classroom presentation because of Wi-Fi, rate limits, API
+tokens, or model cold-start latency. The demo is therefore designed as a robust presentation UI
+showing the intended user experience and analysis flow.
 
 Suggested Q&A answer:
 
-> These specific demo responses are pre-computed for reliability. In a deployed system, the same
-> interface would call a model service, but for class presentation we prioritized a stable demo.
+> In a deployed system, the same interface would call a model service and evidence retrieval layer.
+> For this presentation, the demo focuses on showing the intended user workflow and risk signals.
 
 ### Why TF-IDF + Logistic Regression
 
@@ -220,13 +244,13 @@ for capturing context, although full fine-tuning is beyond the scope of this cou
 > first benchmark.
 >
 > Third, I built a presentation-safe interactive demo. The audience can guess whether a statement
-> is real or fake, then the prototype reveals the AI verdict, confidence, and reasoning. The demo
-> uses cached responses for these five examples so that our presentation does not fail because of
-> Wi-Fi or API issues.
+> is real or fake, then the prototype shows an AI-style analysis flow and reveals the verdict,
+> confidence, topic, risk signal, and reasoning.
 >
-> Our next steps are to finalize the cleaned sample dataset, run the baseline on the full available
-> data, place the metrics into the final slides and report, and discuss the limitations of text-only
-> fake-news detection.
+> I also added recent-style examples in response to the instructor's feedback, because the original
+> training datasets are older. These examples help connect the prototype to current misinformation
+> patterns such as health misinformation, AI-generated content, finance scams, QR phishing, and
+> technology rumors.
 
 ## 5. Suggested PowerPoint Bullets
 

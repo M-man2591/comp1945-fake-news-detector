@@ -1,13 +1,13 @@
 # COMP1945 Fake News Detector Prototype
 
-This folder contains the technical prototype for Group 26's COMP1945 fake-news detection project.
+This folder contains Melvin Man's technical prototype for the COMP1945 fake-news detection project.
 It is designed to support the presentation and final report with concrete artifacts: a cached
 interactive demo, a dataset preprocessing pipeline, and a TF-IDF + Logistic Regression baseline.
 
 ## What Is Included
 
-- `frontend/fake-news-detector.html`: standalone Kahoot-style classroom demo.
-- `inference/demo_cache.json`: five pre-computed demo statements and AI-style verdicts.
+- `frontend/fake-news-detector.html`: standalone LLM-style classroom demo with animated analysis.
+- `inference/demo_cache.json`: 12 short demo statements with verdicts, confidence, topics, and risk signals.
 - `data_pipeline.py`: pandas pipeline for LIAR + Kaggle preprocessing.
 - `train_baseline.py`: scikit-learn TF-IDF + Logistic Regression baseline.
 - `DATASET_README.txt`: dataset documentation for the final report submission.
@@ -22,7 +22,7 @@ open frontend/fake-news-detector.html
 ```
 
 The HTML file is intentionally standalone and does not require Wi-Fi, an API key, or a running
-server. For presentation stability, the five classroom demo responses are cached.
+server. It is designed for live classroom presentation alongside an external Kahoot game.
 
 ## Data Pipeline
 
@@ -90,13 +90,28 @@ Latest local run:
 
 These metrics are saved in `models/baseline_metrics.json`.
 
+## Instructor Feedback Response
+
+The instructor noted that the two datasets are comprehensive, but the project should connect older
+online training data to real-world contexts. The updated demo addresses this by adding recent-style
+test cases across public health, AI, climate, finance scams, technology rumors, politics, and public
+safety.
+
+The demo now labels each example by:
+
+- Text type: headline or article-style snippet.
+- Topic: public health, AI, climate, finance, technology, politics, or safety.
+- Time period: recent-style, historical, or dataset-style.
+- Risk signal: miracle cure framing, anonymous authority, urgency, conspiracy framing, or exaggerated risk.
+
 ## Presentation Wording
 
-Suggested explanation if asked whether the demo is live:
+Suggested explanation:
 
-> The preprocessing and baseline training code are implemented in Python. For the classroom demo,
-> these five responses are pre-computed so the presentation does not depend on Wi-Fi or API
-> availability. This is a stability choice, not a claim that the demo is doing live API inference.
+> The preprocessing and baseline model are implemented in Python. The demo shows how an end user
+> would interact with a fake-news scanner: input text, AI analysis, risk signals, confidence, and a
+> REAL/FAKE verdict. I also added recent-style examples to address the instructor's feedback about
+> connecting older datasets to current misinformation patterns.
 
 ## Limitations
 

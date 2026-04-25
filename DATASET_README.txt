@@ -144,3 +144,13 @@ AI/tool usage note
 Python and AI coding tools were used to help create the preprocessing pipeline, baseline
 training script, and documentation. The dataset sources and preprocessing decisions should
 still be reviewed by the project team before final submission.
+
+Recent-style demo extension
+---------------------------
+The instructor suggested connecting older datasets to current real-world contexts. To support
+the presentation, the demo includes a small set of recent-style headline/article examples across
+public health, climate, AI, finance scams, technology rumors, politics, and public safety.
+
+These examples are not part of the training dataset. They are used as presentation test cases to
+illustrate how the trained baseline and future LLM/evidence-retrieval layers could be evaluated
+on newer misinformation patterns.
