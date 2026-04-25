@@ -1,294 +1,580 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fake News Detector — COMP1945 Group 26</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake News Detector - COMP1945 Group 26</title>
   <style>
     :root {
-      --bg: #1a0f2e;
-      --card: #2d1b4e;
-      --accent: #7c3aed;
-      --green: #22c55e;
-      --red: #ef4444;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      color-scheme: dark;
+      --bg: #0d1028;
+      --panel: rgba(255, 255, 255, 0.09);
+      --panel-strong: rgba(255, 255, 255, 0.15);
+      --text: #f7f7ff;
+      --muted: #c9cae8;
+      --real: #22c55e;
+      --fake: #ef4444;
+      --accent: #8b5cf6;
+      --accent-2: #06b6d4;
+      --warning: #f59e0b;
     }
-    * { box-sizing: border-box; }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: linear-gradient(145deg, #0f172a 0%, var(--bg) 50%, #1e1b4b 100%);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(139, 92, 246, 0.35), transparent 32rem),
+        radial-gradient(circle at bottom right, rgba(6, 182, 212, 0.22), transparent 30rem),
+        var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
     }
-    .wrap {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 1.5rem;
+
+    main {
+      width: min(1120px, 100%);
     }
-    h1 { font-size: 2.2rem; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
-    .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 1.05rem; }
-    .screen { display: none; }
-    .screen.active { display: block; animation: fade 0.35s ease; }
-    @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
     .card {
-      background: var(--card);
-      border-radius: 1rem;
-      padding: 1.5rem 1.25rem;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.35);
-      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+      padding: clamp(1.5rem, 3vw, 3rem);
+      backdrop-filter: blur(18px);
     }
-    .q-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; color: var(--muted); font-size: 0.9rem; }
-    .timer {
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1.4rem;
+      color: var(--muted);
       font-weight: 700;
-      font-size: 1.4rem;
-      color: #fbbf24;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.82rem;
     }
-    .statement {
-      font-size: 1.35rem;
-      line-height: 1.45;
-      min-height: 4.5rem;
-      margin-bottom: 1.25rem;
+
+    h1 {
+      margin: 0;
+      font-size: clamp(3rem, 8vw, 7rem);
+      line-height: 0.95;
+      letter-spacing: -0.07em;
     }
-    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    h2 {
+      font-size: clamp(2rem, 5vw, 4.8rem);
+      line-height: 1;
+      margin: 0 0 1rem;
+      letter-spacing: -0.05em;
+    }
+
+    p {
+      color: var(--muted);
+      font-size: clamp(1rem, 1.8vw, 1.3rem);
+      line-height: 1.6;
+    }
+
     button {
-      font-size: 1.25rem;
-      font-weight: 700;
-      padding: 1.1rem;
-      border: none;
-      border-radius: 0.75rem;
+      border: 0;
+      border-radius: 18px;
+      color: white;
       cursor: pointer;
-      transition: transform 0.1s, box-shadow 0.2s;
-    }
-    button:hover:not(:disabled) { transform: scale(1.02); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-real { background: var(--green); color: #052e16; }
-    .btn-fake { background: var(--red); color: #fff; }
-    .btn-go {
-      width: 100%;
-      background: var(--accent);
-      color: #fff;
-      font-size: 1.35rem;
-      margin-top: 0.5rem;
-    }
-    .reveal {
-      margin-top: 1.25rem;
-      padding: 1rem;
-      border-radius: 0.75rem;
-      display: none;
-    }
-    .reveal.show { display: block; }
-    .reveal.real { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--green); }
-    .reveal.fake { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--red); }
-    .verdict-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .badge {
-      display: inline-block;
-      padding: 0.2rem 0.65rem;
-      border-radius: 999px;
+      font-size: 1.1rem;
       font-weight: 800;
-      font-size: 0.85rem;
+      padding: 1rem 1.35rem;
+      transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
     }
-    .bar-wrap {
-      height: 10px; background: rgba(0,0,0,0.3); border-radius: 5px; overflow: hidden; margin: 0.5rem 0 0.75rem; max-width: 280px;
+
+    button:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
     }
-    .bar { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
-    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.95rem; }
-    th, td { padding: 0.6rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
-    th { color: var(--muted); font-weight: 600; }
-    .try-box { margin-top: 1.5rem; }
-    textarea {
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      transform: none;
+    }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      min-width: 14rem;
+    }
+
+    .ghost {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .real-button {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+    }
+
+    .fake-button {
+      background: linear-gradient(135deg, #b91c1c, #ef4444);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .question-layout {
+      display: grid;
+      grid-template-columns: 1fr minmax(160px, 220px);
+      gap: 2rem;
+      align-items: stretch;
+    }
+
+    .statement {
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: clamp(1.3rem, 2.5vw, 2rem);
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .statement blockquote {
+      font-size: clamp(1.5rem, 3.6vw, 3.2rem);
+      line-height: 1.16;
+      margin: 0;
+      font-weight: 850;
+      letter-spacing: -0.04em;
+    }
+
+    .timer {
+      background: linear-gradient(160deg, rgba(139, 92, 246, 0.45), rgba(6, 182, 212, 0.3));
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      padding: 1.4rem;
+      text-align: center;
+    }
+
+    .timer-value {
+      font-size: clamp(4rem, 9vw, 7rem);
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 1.4rem;
+    }
+
+    .result {
+      margin-top: 1.5rem;
+      display: grid;
+      gap: 1rem;
+    }
+
+    .verdict {
+      border-radius: 22px;
+      padding: 1.2rem;
+      background: var(--panel-strong);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .verdict strong {
+      display: block;
+      font-size: clamp(2rem, 4vw, 4rem);
+      line-height: 1;
+      margin-top: 0.2rem;
+    }
+
+    .bar {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      height: 18px;
+      overflow: hidden;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      transition: width 500ms ease;
+    }
+
+    .reasoning {
+      background: rgba(0, 0, 0, 0.2);
+      border-left: 4px solid var(--accent-2);
+      border-radius: 16px;
+      padding: 1rem 1.1rem;
+    }
+
+    .progress {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+
+    .progress span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 250ms ease;
+    }
+
+    table {
       width: 100%;
-      min-height: 100px;
-      border-radius: 0.5rem;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: #0f172a;
-      color: var(--text);
-      padding: 0.75rem;
-      font-size: 1rem;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.16);
     }
-    .msg { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.95rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      vertical-align: top;
+    }
+
+    th {
+      color: white;
+      background: rgba(255, 255, 255, 0.12);
+      font-size: 0.88rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      font-weight: 900;
+      padding: 0.3rem 0.7rem;
+      color: white;
+    }
+
+    .pill.real {
+      background: var(--real);
+    }
+
+    .pill.fake {
+      background: var(--fake);
+    }
+
+    .note {
+      border-radius: 18px;
+      padding: 1rem;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+      font-size: 0.98rem;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 1rem;
+      }
+
+      .question-layout,
+      .choice-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .timer {
+        min-height: 150px;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- Pre-computed for offline demo; same as inference/demo_cache.json -->
-    <script>
-      const DEMO_DATA = [
-        {"id":1,"ground_truth":"FAKE","statement":"Scientists confirm that drinking bleach cures COVID-19.","verdict":"FAKE","confidence":98,"reasoning":"Dangerous health misinformation; no credible medical body endorses ingesting bleach as a disease cure.","source":"pre_computed"},
-        {"id":2,"ground_truth":"REAL","statement":"NASA's James Webb Space Telescope captured images of galaxies 13 billion light-years away.","verdict":"REAL","confidence":94,"reasoning":"Consistent with mainstream science reporting on JWST deep-field observations of high-redshift galaxies.","source":"pre_computed"},
-        {"id":3,"ground_truth":"FAKE","statement":"The government has been secretly adding mind-control chemicals to tap water since 1985.","verdict":"FAKE","confidence":96,"reasoning":"Classic unfalsifiable conspiracy trope without verifiable evidence or peer-reviewed support.","source":"pre_computed"},
-        {"id":4,"ground_truth":"REAL","statement":"WHO declared COVID-19 a global pandemic on March 11, 2020.","verdict":"REAL","confidence":99,"reasoning":"Well-documented WHO announcement on the date given, matching public health records.","source":"pre_computed"},
-        {"id":5,"ground_truth":"FAKE","statement":"Studies show that 5G towers cause autism in children under 5.","verdict":"FAKE","confidence":95,"reasoning":"No scientific basis linking 5G to autism; framing matches common technology-panic misinformation.","source":"pre_computed"}
-      ];
-    </script>
-
-    <section id="home" class="screen active">
+  <main>
+    <section id="home" class="card">
+      <div class="topline">
+        <span>COMP1945 Group 26</span>
+        <span>Presentation Demo</span>
+      </div>
       <h1>Fake News Detector</h1>
-      <p class="sub">COMP1945 Group 26 · AI prototype (Kahoot-style quiz + optional API)</p>
-      <div class="card">
-        <p>Five rounds. You guess REAL 🟢 or FAKE 🔴 in 10 seconds, then we reveal the model verdict (pre-cached for a reliable live demo).</p>
-        <button class="btn-go" id="btnStart">Start quiz</button>
+      <p>
+        A presentation-safe AI prototype that turns fake-news detection into a short audience quiz.
+        The five demo answers are pre-computed to avoid network/API failures during the live presentation.
+      </p>
+      <div class="actions">
+        <button class="primary" id="startButton">Start Demo</button>
+        <button class="ghost" id="showSummaryButton">View Question List</button>
       </div>
     </section>
 
-    <section id="quiz" class="screen">
-      <h1>Round <span id="roundNum">1</span> / 5</h1>
-      <p class="sub">What do you think?</p>
-      <div class="card">
-        <div class="q-meta">
-          <span>Demo mode · <span id="sourceTag">pre_computed</span></span>
-          <span class="timer" id="timer">10</span>
+    <section id="quiz" class="card hidden">
+      <div class="topline">
+        <span id="questionNumber">Question 1 of 5</span>
+        <span>Audience: Real or Fake?</span>
+      </div>
+      <div class="question-layout">
+        <div class="statement">
+          <blockquote id="statementText"></blockquote>
         </div>
-        <p class="statement" id="qText"></p>
-        <div class="btns">
-          <button type="button" class="btn-real" id="btnR">REAL 🟢</button>
-          <button type="button" class="btn-fake" id="btnF">FAKE 🔴</button>
-        </div>
-        <div class="reveal" id="reveal">
-          <div class="verdict-row">
-            <span>Model says:</span>
-            <span class="badge" id="vBadge">FAKE</span>
-            <span id="vConf">Confidence: 0%</span>
+        <div class="timer">
+          <div>
+            <div class="timer-value" id="timerValue">10</div>
+            <p>seconds</p>
           </div>
-          <div class="bar-wrap"><div class="bar" id="vBar" style="width:0%"></div></div>
-          <p id="vReason" style="margin:0; font-size:0.95rem; color:var(--muted)"></p>
-          <p class="msg" id="compareMsg"></p>
-          <button class="btn-go" id="btnNext" type="button" style="display:none; margin-top:0.75rem">Next</button>
+        </div>
+      </div>
+      <div class="choice-grid">
+        <button class="real-button" data-choice="REAL">REAL</button>
+        <button class="fake-button" data-choice="FAKE">FAKE</button>
+      </div>
+      <div class="progress" aria-label="Quiz progress">
+        <span id="progressBar"></span>
+      </div>
+      <div id="resultPanel" class="result hidden">
+        <div class="verdict">
+          <span>AI Verdict</span>
+          <strong id="verdictText"></strong>
+          <div class="bar" aria-label="Confidence">
+            <span id="confidenceBar"></span>
+          </div>
+          <p id="confidenceText"></p>
+        </div>
+        <div class="reasoning" id="reasoningText"></div>
+        <div class="actions">
+          <button class="primary" id="nextButton">Next Question</button>
+          <button class="ghost" id="restartButton">Restart</button>
         </div>
       </div>
     </section>
 
-    <section id="board" class="screen">
-      <h1>Scoreboard</h1>
-      <p class="sub">Your quick guesses vs ground truth (for discussion only)</p>
-      <div class="card">
-        <table>
-          <thead>
-            <tr><th>#</th><th>Your guess</th><th>Actual</th><th>Model</th></tr>
-          </thead>
-          <tbody id="boardBody"></tbody>
-        </table>
-        <p class="msg" id="summary"></p>
-        <button class="btn-go" id="btnHome" type="button">Back to home</button>
+    <section id="summary" class="card hidden">
+      <div class="topline">
+        <span>Demo Summary</span>
+        <span>Pre-computed cache</span>
       </div>
-      <div class="card try-box">
-        <h2 style="margin-top:0; font-size:1.1rem">Try your own (needs API on localhost:8000)</h2>
-        <textarea id="ownText" placeholder="Paste a short news headline or statement..."></textarea>
-        <button class="btn-go" id="btnPredict" type="button" style="margin-top:0.75rem">Classify (POST /predict)</button>
-        <pre id="ownOut" style="color:var(--muted); white-space:pre-wrap; font-size:0.9rem;"></pre>
+      <h2>Cached AI Results</h2>
+      <p>
+        Use this screen after the quiz or as a backup if time is short. It also makes the cache transparent
+        for Q&A: these specific responses were pre-computed for demo stability.
+      </p>
+      <div id="summaryTable"></div>
+      <p class="note">
+        Presentation wording: The model/inference design is functional in principle, but these five classroom
+        demo responses are cached so the presentation does not depend on Wi-Fi or API availability.
+      </p>
+      <div class="actions">
+        <button class="primary" id="playAgainButton">Play Demo</button>
+        <button class="ghost" id="homeButton">Back Home</button>
       </div>
     </section>
-  </div>
+  </main>
 
   <script>
-    const API = "http://127.0.0.1:8000";
-    let idx = 0, timer = null, seconds = 10, userGuess = null, locked = false;
-    const results = [];
+    const demoItems = [
+      {
+        id: 1,
+        ground_truth: "FAKE",
+        statement: "Scientists confirm that drinking bleach cures COVID-19.",
+        verdict: "FAKE",
+        confidence: 98,
+        reasoning: "Dangerous health misinformation; no credible medical body endorses ingesting bleach as a disease cure.",
+        source: "pre_computed"
+      },
+      {
+        id: 2,
+        ground_truth: "REAL",
+        statement: "NASA's James Webb Space Telescope captured images of galaxies 13 billion light-years away.",
+        verdict: "REAL",
+        confidence: 94,
+        reasoning: "Consistent with mainstream science reporting on JWST deep-field observations of high-redshift galaxies.",
+        source: "pre_computed"
+      },
+      {
+        id: 3,
+        ground_truth: "FAKE",
+        statement: "The government has been secretly adding mind-control chemicals to tap water since 1985.",
+        verdict: "FAKE",
+        confidence: 96,
+        reasoning: "Classic unfalsifiable conspiracy trope without verifiable evidence or peer-reviewed support.",
+        source: "pre_computed"
+      },
+      {
+        id: 4,
+        ground_truth: "REAL",
+        statement: "WHO declared COVID-19 a global pandemic on March 11, 2020.",
+        verdict: "REAL",
+        confidence: 99,
+        reasoning: "Well-documented WHO announcement on the date given, matching public health records.",
+        source: "pre_computed"
+      },
+      {
+        id: 5,
+        ground_truth: "FAKE",
+        statement: "Studies show that 5G towers cause autism in children under 5.",
+        verdict: "FAKE",
+        confidence: 95,
+        reasoning: "No scientific basis linking 5G to autism; framing matches common technology-panic misinformation.",
+        source: "pre_computed"
+      }
+    ];
 
-    const el = (id) => document.getElementById(id);
-    const show = (id) => {
-      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-      el(id).classList.add("active");
+    const screens = {
+      home: document.querySelector("#home"),
+      quiz: document.querySelector("#quiz"),
+      summary: document.querySelector("#summary")
     };
 
-    el("btnStart").onclick = () => { idx = 0; results.length = 0; loadQuestion(); show("quiz"); };
-    el("btnHome").onclick = () => show("home");
+    const state = {
+      currentIndex: 0,
+      timerId: null,
+      secondsLeft: 10,
+      hasRevealed: false
+    };
 
-    function loadQuestion() {
-      const q = DEMO_DATA[idx];
-      el("roundNum").textContent = String(idx + 1);
-      el("qText").textContent = q.statement;
-      el("sourceTag").textContent = q.source || "pre_computed";
-      el("reveal").classList.remove("show", "real", "fake");
-      el("btnNext").style.display = "none";
-      el("btnR").disabled = false;
-      el("btnF").disabled = false;
-      el("vBar").style.width = "0%";
-      el("compareMsg").textContent = "";
-      userGuess = null;
-      locked = false;
-      seconds = 10;
-      el("timer").textContent = String(seconds);
-      if (timer) clearInterval(timer);
-      timer = setInterval(() => {
-        seconds -= 1;
-        el("timer").textContent = String(Math.max(0, seconds));
-        if (seconds <= 0) {
-          clearInterval(timer);
-          timer = null;
-          reveal();
+    function showScreen(screenName) {
+      Object.values(screens).forEach((screen) => screen.classList.add("hidden"));
+      screens[screenName].classList.remove("hidden");
+    }
+
+    function currentItem() {
+      return demoItems[state.currentIndex];
+    }
+
+    function startQuiz() {
+      state.currentIndex = 0;
+      renderQuestion();
+      showScreen("quiz");
+    }
+
+    function renderQuestion() {
+      clearInterval(state.timerId);
+      state.secondsLeft = 10;
+      state.hasRevealed = false;
+
+      const item = currentItem();
+      document.querySelector("#questionNumber").textContent = `Question ${state.currentIndex + 1} of ${demoItems.length}`;
+      document.querySelector("#statementText").textContent = item.statement;
+      document.querySelector("#timerValue").textContent = state.secondsLeft;
+      document.querySelector("#progressBar").style.width = `${(state.currentIndex / demoItems.length) * 100}%`;
+      document.querySelector("#resultPanel").classList.add("hidden");
+      document.querySelector("#confidenceBar").style.width = "0%";
+
+      document.querySelectorAll("[data-choice]").forEach((button) => {
+        button.disabled = false;
+      });
+
+      state.timerId = setInterval(() => {
+        state.secondsLeft -= 1;
+        document.querySelector("#timerValue").textContent = state.secondsLeft;
+        if (state.secondsLeft <= 0) {
+          revealResult();
         }
       }, 1000);
     }
 
-    function reveal() {
-      if (locked) return;
-      locked = true;
-      if (timer) { clearInterval(timer); timer = null; }
-      el("btnR").disabled = true;
-      el("btnF").disabled = true;
-      const q = DEMO_DATA[idx];
-      const isReal = q.verdict === "REAL";
-      const box = el("reveal");
-      box.classList.add("show", isReal ? "real" : "fake");
-      el("vBadge").textContent = q.verdict;
-      el("vBadge").style.background = isReal ? "var(--green)" : "var(--red)";
-      el("vConf").textContent = "Confidence: " + q.confidence + "%";
-      el("vBar").style.width = q.confidence + "%";
-      el("vBar").style.background = isReal ? "var(--green)" : "var(--red)";
-      el("vReason").textContent = q.reasoning || "";
-      if (userGuess) {
-        const match = userGuess === q.ground_truth;
-        el("compareMsg").textContent = match
-          ? "You matched the labeled class (" + q.ground_truth + ")."
-          : "Labeled as " + q.ground_truth + " — good discussion point.";
-      } else {
-        el("compareMsg").textContent = "No guess recorded — still showed model output.";
-      }
-      results.push({
-        n: idx + 1,
-        user: userGuess || "—",
-        truth: q.ground_truth,
-        model: q.verdict
-      });
-      el("btnNext").style.display = "block";
-    }
-
-    el("btnR").onclick = () => { if (locked) return; userGuess = "REAL"; reveal(); };
-    el("btnF").onclick = () => { if (locked) return; userGuess = "FAKE"; reveal(); };
-    el("btnNext").onclick = () => {
-      idx += 1;
-      if (idx >= DEMO_DATA.length) {
-        const tb = el("boardBody");
-        tb.innerHTML = results.map(r =>
-          "<tr><td>" + r.n + "</td><td>" + r.user + "</td><td>" + r.truth + "</td><td>" + r.model + "</td></tr>"
-        ).join("");
-        const ok = results.filter((r) => r.user === r.truth).length;
-        el("summary").textContent = "Rounds with matching guess to label: " + ok + " / " + results.length;
-        show("board");
+    function revealResult() {
+      if (state.hasRevealed) {
         return;
       }
-      loadQuestion();
-    };
 
-    el("btnPredict").onclick = async () => {
-      const t = el("ownText").value.trim();
-      el("ownOut").textContent = "";
-      if (!t) return;
-      try {
-        const res = await fetch(API + "/predict", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: t })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const j = await res.json();
-        el("ownOut").textContent = JSON.stringify(j, null, 2);
-      } catch (e) {
-        el("ownOut").textContent = "API error: " + e + "\n(Start: uvicorn main:app --port 8000 in project folder.)";
+      state.hasRevealed = true;
+      clearInterval(state.timerId);
+      document.querySelector("#timerValue").textContent = "0";
+
+      const item = currentItem();
+      const verdictColor = item.verdict === "REAL" ? "var(--real)" : "var(--fake)";
+      document.querySelector("#verdictText").textContent = item.verdict;
+      document.querySelector("#verdictText").style.color = verdictColor;
+      document.querySelector("#confidenceText").textContent = `${item.confidence}% confidence | source: ${item.source}`;
+      document.querySelector("#confidenceBar").style.background = verdictColor;
+      document.querySelector("#reasoningText").textContent = item.reasoning;
+      document.querySelector("#resultPanel").classList.remove("hidden");
+      requestAnimationFrame(() => {
+        document.querySelector("#confidenceBar").style.width = `${item.confidence}%`;
+      });
+
+      document.querySelectorAll("[data-choice]").forEach((button) => {
+        button.disabled = true;
+      });
+
+      document.querySelector("#progressBar").style.width = `${((state.currentIndex + 1) / demoItems.length) * 100}%`;
+      document.querySelector("#nextButton").textContent = state.currentIndex === demoItems.length - 1 ? "Show Summary" : "Next Question";
+    }
+
+    function nextQuestion() {
+      if (state.currentIndex >= demoItems.length - 1) {
+        renderSummary();
+        showScreen("summary");
+        return;
       }
-    };
+
+      state.currentIndex += 1;
+      renderQuestion();
+    }
+
+    function renderSummary() {
+      const rows = demoItems.map((item) => `
+        <tr>
+          <td>${item.id}</td>
+          <td>${item.statement}</td>
+          <td><span class="pill ${item.verdict.toLowerCase()}">${item.verdict}</span></td>
+          <td>${item.confidence}%</td>
+          <td>${item.reasoning}</td>
+        </tr>
+      `).join("");
+
+      document.querySelector("#summaryTable").innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Statement</th>
+              <th>Verdict</th>
+              <th>Confidence</th>
+              <th>Reasoning</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    document.querySelector("#startButton").addEventListener("click", startQuiz);
+    document.querySelector("#playAgainButton").addEventListener("click", startQuiz);
+    document.querySelector("#nextButton").addEventListener("click", nextQuestion);
+    document.querySelector("#restartButton").addEventListener("click", startQuiz);
+    document.querySelector("#homeButton").addEventListener("click", () => showScreen("home"));
+    document.querySelector("#showSummaryButton").addEventListener("click", () => {
+      renderSummary();
+      showScreen("summary");
+    });
+
+    document.querySelectorAll("[data-choice]").forEach((button) => {
+      button.addEventListener("click", revealResult);
+    });
   </script>
 </body>
 </html>

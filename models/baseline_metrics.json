@@ -1,0 +1,52 @@
+{
+  "model": "TF-IDF + Logistic Regression",
+  "dataset_rows": 51869,
+  "train_rows": 41495,
+  "test_rows": 10374,
+  "class_balance": {
+    "FAKE": 23549,
+    "REAL": 28320
+  },
+  "accuracy": 0.8971,
+  "macro_precision": 0.8959,
+  "macro_recall": 0.8969,
+  "macro_f1": 0.8963,
+  "classification_report": {
+    "FAKE": {
+      "precision": 0.8803258145363408,
+      "recall": 0.8949044585987261,
+      "f1-score": 0.8875552747946936,
+      "support": 4710.0
+    },
+    "REAL": {
+      "precision": 0.9113856068743287,
+      "recall": 0.8988347457627118,
+      "f1-score": 0.9050666666666667,
+      "support": 5664.0
+    },
+    "accuracy": 0.8970503181029497,
+    "macro avg": {
+      "precision": 0.8958557107053348,
+      "recall": 0.896869602180719,
+      "f1-score": 0.8963109707306802,
+      "support": 10374.0
+    },
+    "weighted avg": {
+      "precision": 0.8972838503761676,
+      "recall": 0.8970503181029497,
+      "f1-score": 0.8971161504032201,
+      "support": 10374.0
+    }
+  },
+  "random_state": 42,
+  "test_size": 0.2,
+  "vectorizer": {
+    "max_features": 50000,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "sublinear_tf": true,
+    "stop_words": "english"
+  }
+}

@@ -1,34 +1,106 @@
-# COMP1945 Group 26 — Fake News Detection Prototype
+# COMP1945 Fake News Detector Prototype
 
-## Quick start
+This folder contains the technical prototype for Group 26's COMP1945 fake-news detection project.
+It is designed to support the presentation and final report with concrete artifacts: a cached
+interactive demo, a dataset preprocessing pipeline, and a TF-IDF + Logistic Regression baseline.
+
+## What Is Included
+
+- `frontend/fake-news-detector.html`: standalone Kahoot-style classroom demo.
+- `inference/demo_cache.json`: five pre-computed demo statements and AI-style verdicts.
+- `data_pipeline.py`: pandas pipeline for LIAR + Kaggle preprocessing.
+- `train_baseline.py`: scikit-learn TF-IDF + Logistic Regression baseline.
+- `DATASET_README.txt`: dataset documentation for the final report submission.
+- `requirements.txt`: minimal Python dependencies.
+
+## Quick Demo
+
+Open this file directly in a browser:
 
 ```bash
-cd fake-news-detector
-python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+open frontend/fake-news-detector.html
 ```
 
-1. **Data** (needs internet the first time): `python data_pipeline.py`  
-   - Uses Hugging Face: `ucsbnlp/liar` + `AlexanderHolmes0/true-fake-news`.  
-   - Offline option: place LIAR TSV and Kaggle `True.csv` / `Fake.csv` under `data/raw/`, then:  
-     `python data_pipeline.py --liar local --news local`
+The HTML file is intentionally standalone and does not require Wi-Fi, an API key, or a running
+server. For presentation stability, the five classroom demo responses are cached.
 
-2. **Baseline model**: `python train_baseline.py` → `models/baseline_model.pkl`, `models/baseline_metrics.json`
+## Data Pipeline
 
-3. **Demo cache (pre-computed)**: `python build_demo_cache.py` → `inference/demo_cache.json`
+The local project data currently lives outside the repo:
 
-4. **Presentation UI**: open `frontend/fake-news-detector.html` in a browser (works offline; quiz uses embedded cache).
+- LIAR: `../LIAR-DATASET`
+- Kaggle: `../Fake News Detection Datasets`
 
-5. **Optional API** (for “Try your own”): `pip install -r requirements-llm.txt` then `uvicorn main:app --host 0.0.0.0 --port 8000`
+Run:
 
-## Layout
+```bash
+python data_pipeline.py \
+  --liar-dir "../LIAR-DATASET" \
+  --kaggle-dir "../Fake News Detection Datasets"
+```
 
-- `data_pipeline.py` — merge & clean datasets  
-- `train_baseline.py` — TF–IDF + logistic regression  
-- `inference/llm_pipeline.py` — optional HF inference + BART-MNLI fallback  
-- `build_demo_cache.py` — 5-question cache for live demo  
-- `main.py` — FastAPI  
+Alternative repo-local layout:
 
-## Report numbers
+```text
+data/raw/train.tsv
+data/raw/valid.tsv
+data/raw/test.tsv
+data/raw/True.csv
+data/raw/Fake.csv
+```
 
-After training, use `models/baseline_metrics.json` for accuracy, macro precision / recall / F1 in the final report. LLM path is demonstration-only; full quantitative LLM vs baseline is optional per course scope.
+Then run:
+
+```bash
+python data_pipeline.py
+```
+
+Expected outputs:
+
+- `data/cleaned_liar.csv`
+- `data/cleaned_kaggle.csv`
+- `data/combined_dataset.csv`
+- `data/dataset_summary.json`
+
+## Baseline Model
+
+After `data/combined_dataset.csv` exists, run:
+
+```bash
+python train_baseline.py
+```
+
+Expected outputs:
+
+- `models/baseline_pipeline.pkl`
+- `models/baseline_model.pkl`
+- `models/tfidf_vectorizer.pkl`
+- `models/baseline_metrics.json`
+
+Use `baseline_metrics.json` for presentation slides and the final report.
+
+Latest local run:
+
+- Dataset rows: 51,869
+- Class balance: 23,549 FAKE / 28,320 REAL
+- Accuracy: 0.8971
+- Macro Precision: 0.8959
+- Macro Recall: 0.8969
+- Macro F1: 0.8963
+
+These metrics are saved in `models/baseline_metrics.json`.
+
+## Presentation Wording
+
+Suggested explanation if asked whether the demo is live:
+
+> The preprocessing and baseline training code are implemented in Python. For the classroom demo,
+> these five responses are pre-computed so the presentation does not depend on Wi-Fi or API
+> availability. This is a stability choice, not a claim that the demo is doing live API inference.
+
+## Limitations
+
+This prototype is a preliminary model/demo, which matches the course guideline that a working
+model is not required but can be a bonus. Text-only fake-news classification is limited because
+real fact-checking often needs source verification, evidence retrieval, and up-to-date external
+knowledge.

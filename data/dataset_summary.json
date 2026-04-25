@@ -1,0 +1,35 @@
+{
+  "total_rows": 51869,
+  "class_balance": {
+    "FAKE": 23549,
+    "REAL": 28320
+  },
+  "source_balance": [
+    {
+      "source": "Kaggle Fake News",
+      "label": "FAKE",
+      "count": 17905
+    },
+    {
+      "source": "Kaggle Fake News",
+      "label": "REAL",
+      "count": 21195
+    },
+    {
+      "source": "LIAR",
+      "label": "FAKE",
+      "count": 5644
+    },
+    {
+      "source": "LIAR",
+      "label": "REAL",
+      "count": 7125
+    }
+  ],
+  "text_length_words": {
+    "mean": 313.86,
+    "median": 293.0,
+    "min": 2,
+    "max": 8148
+  }
+}

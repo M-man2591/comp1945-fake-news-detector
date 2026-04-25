@@ -1,261 +1,218 @@
-"""
-COMP1945 — Data agent: clean LIAR + Kaggle-style fake news, merge to binary labels.
+"""Prepare LIAR and Kaggle fake-news datasets for COMP1945.
 
-Sources (in order):
-  LIAR: Hugging Face `ucsbnlp/liar` OR local TSV/CSV in `data/raw/`
-  News: Hugging Face `AlexanderHolmes0/true-fake-news` (Kaggle-style) OR `data/raw/True.csv` + `Fake.csv`
-
-Output: `data/cleaned_liar.csv`, `data/cleaned_kaggle.csv`, `data/combined_dataset.csv`
-Columns: text (str), label (int: 0=fake, 1=real)
+The pipeline keeps the modeling table intentionally simple:
+`text`, `label`, `source`, and optional metadata columns. LIAR's six
+truthfulness labels are mapped into the binary labels used in the
+progress report.
 """
 
 from __future__ import annotations
 
 import argparse
-import sys
+import json
 from pathlib import Path
-from typing import Set
+from typing import Any
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT / "data"
-RAW_DIR = DATA_DIR / "raw"
 
-FAKE_MULTICLASS: Set[str] = {"pants-fire", "false", "barely-true"}
-REAL_MULTICLASS: Set[str] = {"half-true", "mostly-true", "true"}
+PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_RAW_DIR = PROJECT_ROOT / "data" / "raw"
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "data"
+
+LIAR_COLUMNS = [
+    "id",
+    "label_raw",
+    "text",
+    "subject",
+    "speaker",
+    "speaker_job",
+    "state",
+    "party",
+    "barely_true_count",
+    "false_count",
+    "half_true_count",
+    "mostly_true_count",
+    "pants_on_fire_count",
+    "context",
+]
+
+LIAR_LABEL_MAP = {
+    "pants-fire": "FAKE",
+    "false": "FAKE",
+    "barely-true": "FAKE",
+    "half-true": "REAL",
+    "mostly-true": "REAL",
+    "true": "REAL",
+}
 
 
-def _normalize_liar_label(raw: str) -> int | None:
-    s = str(raw).strip().lower()
-    if s in FAKE_MULTICLASS:
-        return 0
-    if s in REAL_MULTICLASS:
-        return 1
-    return None
-
-
-def _load_liar_from_hf() -> pd.DataFrame:
-    from datasets import concatenate_datasets, load_dataset
-
-    ds = load_dataset("ucsbnlp/liar")
-    parts = []
-    for split in ds:
-        parts.append(ds[split].to_pandas())
-    df = pd.concat(parts, ignore_index=True)
-
-    col_map = {c.lower(): c for c in df.columns}
-    stmt_key = col_map.get("statement") or col_map.get("text")
-    lab_key = col_map.get("label")
-    if stmt_key is None or lab_key is None:
-        raise ValueError(f"Unexpected LIAR columns: {list(df.columns)}")
-
-    out = pd.DataFrame(
-        {
-            "text": df[stmt_key].astype(str),
-            "multiclass": df[lab_key].astype(str).str.strip().str.lower(),
-        }
+def normalize_text(series: pd.Series) -> pd.Series:
+    """Normalize whitespace without changing the words themselves."""
+    return (
+        series.astype("string")
+        .str.replace(r"\s+", " ", regex=True)
+        .str.strip()
     )
-    out["label"] = out["multiclass"].map(_normalize_liar_label)
-    out = out.dropna(subset=["label", "text"])
-    out["label"] = out["label"].astype(int)
-    out = out.drop(columns=["multiclass"])
-    return out[["text", "label"]]
 
 
-def _load_liar_from_local() -> pd.DataFrame:
+def _read_csv_or_tsv(path: Path) -> pd.DataFrame:
+    delimiter = "\t" if path.suffix.lower() in {".tsv", ".txt"} else ","
+    return pd.read_csv(path, sep=delimiter, header=None if delimiter == "\t" else "infer")
+
+
+def find_liar_files(raw_dir: Path) -> list[Path]:
     candidates = [
-        RAW_DIR / "train.tsv",
-        RAW_DIR / "valid.tsv",
-        RAW_DIR / "test.tsv",
-        RAW_DIR / "liar_dataset.csv",
+        *raw_dir.glob("*liar*.tsv"),
+        *raw_dir.glob("*LIAR*.tsv"),
+        *raw_dir.glob("train.tsv"),
+        *raw_dir.glob("valid.tsv"),
+        *raw_dir.glob("test.tsv"),
     ]
-    frames: list[pd.DataFrame] = []
-    for p in candidates:
-        if not p.exists():
-            continue
-        if p.suffix == ".tsv":
-            df = pd.read_csv(p, sep="\t", header=None, dtype=str)
-            if df.shape[1] < 2:
-                continue
-            df = df.rename(columns={0: "id", 1: "label", 2: "statement"})
-            text_col, lab_col = "statement", "label"
-        else:
-            df = pd.read_csv(p, dtype=str)
-            cols = {c.lower(): c for c in df.columns}
-            text_col = cols.get("statement") or cols.get("text")
-            lab_col = cols.get("label")
-            if text_col is None or lab_col is None:
-                continue
-        tmp = pd.DataFrame(
-            {
-                "text": df[text_col].astype(str),
-                "multiclass": df[lab_col].astype(str).str.strip().str.lower(),
-            }
-        )
-        tmp["label"] = tmp["multiclass"].map(_normalize_liar_label)
-        tmp = tmp.dropna(subset=["label", "text"])
-        tmp["label"] = tmp["label"].astype(int)
-        frames.append(tmp[["text", "label"]])
+    return sorted(set(candidates))
+
+
+def load_liar(raw_dir: Path) -> pd.DataFrame:
+    files = find_liar_files(raw_dir)
+    if not files:
+        return pd.DataFrame(columns=["text", "label", "label_raw", "source", "dataset_split"])
+
+    frames = []
+    for file_path in files:
+        frame = _read_csv_or_tsv(file_path)
+        frame = frame.iloc[:, : len(LIAR_COLUMNS)]
+        frame.columns = LIAR_COLUMNS[: frame.shape[1]]
+        frame["dataset_split"] = file_path.stem.lower().replace("liar_", "")
+        frames.append(frame)
+
+    liar = pd.concat(frames, ignore_index=True)
+    liar["label_raw"] = liar["label_raw"].astype("string").str.lower().str.strip()
+    liar["label"] = liar["label_raw"].map(LIAR_LABEL_MAP)
+    liar["text"] = normalize_text(liar["text"])
+    liar["source"] = "LIAR"
+
+    return (
+        liar.loc[liar["label"].notna() & liar["text"].notna() & liar["text"].ne("")]
+        .drop_duplicates(subset=["text", "label"])
+        .reset_index(drop=True)
+    )
+
+
+def load_kaggle(raw_dir: Path) -> pd.DataFrame:
+    true_files = sorted([*raw_dir.glob("True.csv"), *raw_dir.glob("*True*.csv"), *raw_dir.glob("*true*.csv")])
+    fake_files = sorted([*raw_dir.glob("Fake.csv"), *raw_dir.glob("*Fake*.csv"), *raw_dir.glob("*fake*.csv")])
+
+    frames = []
+    if true_files:
+        real = pd.concat((pd.read_csv(path) for path in set(true_files)), ignore_index=True)
+        real["label"] = "REAL"
+        frames.append(real)
+
+    if fake_files:
+        fake = pd.concat((pd.read_csv(path) for path in set(fake_files)), ignore_index=True)
+        fake["label"] = "FAKE"
+        frames.append(fake)
+
+    if not frames:
+        return pd.DataFrame(columns=["text", "label", "title", "subject", "date", "source"])
+
+    kaggle = pd.concat(frames, ignore_index=True)
+    kaggle.columns = kaggle.columns.astype(str).str.strip().str.lower()
+
+    title = kaggle["title"] if "title" in kaggle else pd.Series("", index=kaggle.index, dtype="string")
+    article_text = kaggle["text"] if "text" in kaggle else pd.Series("", index=kaggle.index, dtype="string")
+    kaggle["text"] = normalize_text(title.fillna("") + ". " + article_text.fillna(""))
+    kaggle["source"] = "Kaggle Fake News"
+
+    keep_columns = [column for column in ["text", "label", "title", "subject", "date", "source"] if column in kaggle]
+    return (
+        kaggle.loc[kaggle["text"].notna() & kaggle["text"].ne(""), keep_columns]
+        .drop_duplicates(subset=["text", "label"])
+        .reset_index(drop=True)
+    )
+
+
+def build_summary(combined: pd.DataFrame) -> dict[str, Any]:
+    class_balance = combined["label"].value_counts(dropna=False).sort_index().to_dict()
+    source_balance = (
+        combined.groupby(["source", "label"], dropna=False)
+        .size()
+        .rename("count")
+        .reset_index()
+        .to_dict(orient="records")
+    )
+    text_lengths = combined["text"].str.split().str.len()
+
+    return {
+        "total_rows": int(len(combined)),
+        "class_balance": {str(key): int(value) for key, value in class_balance.items()},
+        "source_balance": source_balance,
+        "text_length_words": {
+            "mean": round(float(text_lengths.mean()), 2) if not text_lengths.empty else 0.0,
+            "median": round(float(text_lengths.median()), 2) if not text_lengths.empty else 0.0,
+            "min": int(text_lengths.min()) if not text_lengths.empty else 0,
+            "max": int(text_lengths.max()) if not text_lengths.empty else 0,
+        },
+    }
+
+
+def prepare_datasets(
+    raw_dir: Path = DEFAULT_RAW_DIR,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    liar_dir: Path | None = None,
+    kaggle_dir: Path | None = None,
+) -> dict[str, Any]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    liar_source_dir = liar_dir or raw_dir
+    kaggle_source_dir = kaggle_dir or raw_dir
+
+    liar = load_liar(liar_source_dir)
+    kaggle = load_kaggle(kaggle_source_dir)
+    frames = [frame for frame in [liar, kaggle] if not frame.empty]
+
     if not frames:
         raise FileNotFoundError(
-            "No local LIAR files. Place Kaggle `train.tsv` (or full LIAR TSV) under data/raw/ "
-            "or use --hf (default) with internet."
+            "No raw dataset files found. Put LIAR TSV files and/or Kaggle True.csv/Fake.csv in "
+            f"{raw_dir}, or pass --liar-dir and --kaggle-dir."
         )
-    return pd.concat(frames, ignore_index=True)
 
+    if not liar.empty:
+        liar.to_csv(output_dir / "cleaned_liar.csv", index=False)
+    if not kaggle.empty:
+        kaggle.to_csv(output_dir / "cleaned_kaggle.csv", index=False)
 
-def _load_news_from_hf() -> pd.DataFrame:
-    from datasets import load_dataset
-
-    # Kaggle "True/Fake" style mirror; if Hub moves, use `--news local` + True.csv/Fake.csv
-    ds = load_dataset("AlexanderHolmes0/true-fake-news", split="train")
-    df = ds.to_pandas()
-    # Typical columns: text + binary label; adapt if schema differs
-    cols = {c.lower(): c for c in df.columns}
-    tcol = cols.get("text") or cols.get("article")
-    lcol = cols.get("label") or cols.get("class")
-    if tcol is None or lcol is None:
-        raise ValueError(f"Unexpected news columns: {list(df.columns)}")
-
-    texts = df[tcol].fillna("").astype(str)
-    if "title" in cols:
-        texts = df[cols["title"]].fillna("").astype(str) + " " + texts
-    raw_lab = df[lcol]
-
-    def to_bin(v: object) -> int | None:
-        # HuggingFace true-fake-news: 0 = true, 1 = fake (not our 0/1 real/fake)
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            if v in (0, 0.0):
-                return 1  # real
-            if v in (1, 1.0):
-                return 0  # fake
-        s = str(v).strip().lower()
-        if s in ("true", "real"):
-            return 1
-        if s in ("fake", "false"):
-            return 0
-        try:
-            x = int(float(s))
-        except (TypeError, ValueError):
-            return None
-        if x in (0, 1):
-            return 1 if x == 0 else 0
-        return None
-
-    out = pd.DataFrame({"text": texts.str.replace(r"\s+", " ", regex=True).str.strip()})
-    out["label"] = raw_lab.map(to_bin)
-    out = out.dropna(subset=["label", "text"])
-    out["label"] = out["label"].astype(int)
-    return out
-
-
-def _load_news_from_local() -> pd.DataFrame:
-    true_p, fake_p = RAW_DIR / "True.csv", RAW_DIR / "Fake.csv"
-    if not true_p.exists() or not fake_p.exists():
-        raise FileNotFoundError(
-            "Place Kaggle `True.csv` and `Fake.csv` in data/raw/ (from emineyetm or clementbisaillon dataset)."
-        )
-    # Common schema: title, text, subject, date
-    tdf = pd.read_csv(true_p, dtype=str)
-    fdf = pd.read_csv(fake_p, dtype=str)
-    for name, d in ("True", tdf), ("Fake", fdf):
-        if "text" not in d.columns:
-            raise ValueError(f"{name}.csv must include a 'text' column (Kaggle format).")
-    real = pd.DataFrame(
-        {
-            "text": (
-                tdf.get("title", pd.Series([""] * len(tdf))).fillna("").astype(str)
-                + " "
-                + tdf["text"].fillna("").astype(str)
-            )
-            .str.replace(r"\s+", " ", regex=True)
-            .str.strip(),
-            "label": 1,
-        }
+    combined = (
+        pd.concat(frames, ignore_index=True, sort=False)
+        .loc[:, lambda df: [column for column in ["text", "label", "source", "label_raw", "dataset_split", "title", "subject", "date"] if column in df]]
+        .drop_duplicates(subset=["text", "label"])
+        .reset_index(drop=True)
     )
-    fake = pd.DataFrame(
-        {
-            "text": (
-                fdf.get("title", pd.Series([""] * len(fdf))).fillna("").astype(str)
-                + " "
-                + fdf["text"].fillna("").astype(str)
-            )
-            .str.replace(r"\s+", " ", regex=True)
-            .str.strip(),
-            "label": 0,
-        }
-    )
-    return pd.concat([real, fake], ignore_index=True)
+    combined.to_csv(output_dir / "combined_dataset.csv", index=False)
+
+    summary = build_summary(combined)
+    (output_dir / "dataset_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
 
 
-def _dedupe_and_clean(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.dropna(subset=["text"])
-    df = df[df["text"].str.len() > 10]
-    df = df.drop_duplicates(subset=["text"], keep="first")
-    return df.reset_index(drop=True)
-
-
-def _print_stats(name: str, df: pd.DataFrame) -> None:
-    n = len(df)
-    n_real = int((df["label"] == 1).sum()) if n else 0
-    n_fake = int((df["label"] == 0).sum()) if n else 0
-    print(f"\n=== {name} ===")
-    print(f"rows: {n} | real(1): {n_real} | fake(0): {n_fake}")
-    if n:
-        print("sample:\n", df.head(2).to_string(index=False))
-
-
-def run(*, liar_source: str, news_source: str) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
-
-    if liar_source == "hf":
-        liar = _load_liar_from_hf()
-    else:
-        liar = _load_liar_from_local()
-
-    liar = _dedupe_and_clean(liar)
-    liar.to_csv(DATA_DIR / "cleaned_liar.csv", index=False)
-    _print_stats("LIAR (cleaned)", liar)
-
-    if news_source == "hf":
-        news = _load_news_from_hf()
-    else:
-        news = _load_news_from_local()
-
-    news = _dedupe_and_clean(news)
-    news.to_csv(DATA_DIR / "cleaned_kaggle.csv", index=False)
-    _print_stats("Kaggle-style news (cleaned)", news)
-
-    combined = pd.concat([liar, news], ignore_index=True)
-    combined = _dedupe_and_clean(combined)
-    out_path = DATA_DIR / "combined_dataset.csv"
-    combined.to_csv(out_path, index=False)
-    _print_stats("COMBINED", combined)
-    print(f"\nWrote: {out_path} ({len(combined)} rows).")
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Clean and merge LIAR + Kaggle fake-news datasets.")
+    parser.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR, help="Directory containing raw dataset files.")
+    parser.add_argument("--liar-dir", type=Path, default=None, help="Directory containing LIAR train/valid/test TSV files.")
+    parser.add_argument("--kaggle-dir", type=Path, default=None, help="Directory containing Kaggle True.csv and Fake.csv.")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR, help="Directory for cleaned outputs.")
+    return parser.parse_args()
 
 
 def main() -> None:
-    p = argparse.ArgumentParser()
-    p.add_argument(
-        "--liar",
-        choices=["hf", "local"],
-        default="hf",
-        help="Load LIAR from HuggingFace Hub or data/raw/ TSV",
+    args = parse_args()
+    summary = prepare_datasets(
+        raw_dir=args.raw_dir,
+        output_dir=args.output_dir,
+        liar_dir=args.liar_dir,
+        kaggle_dir=args.kaggle_dir,
     )
-    p.add_argument(
-        "--news",
-        choices=["hf", "local"],
-        default="hf",
-        help="Load article dataset from Hub or data/raw/ True.csv+Fake.csv",
-    )
-    args = p.parse_args()
-    try:
-        run(liar_source=args.liar, news_source=args.news)
-    except Exception as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        raise
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

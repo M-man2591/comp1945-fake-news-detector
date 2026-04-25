@@ -1,11 +1,11 @@
-.venv/
-__pycache__/
-*.pyc
-data/raw/**
-!data/raw/.gitkeep
-models/*.pkl
-models/baseline_metrics.json
-.pytest_cache/
 .DS_Store
-.env
-*.log
+__pycache__/
+*.py[cod]
+.venv/
+
+# Raw and cleaned datasets are too large/licensed for GitHub.
+data/raw/
+data/*.csv
+
+# Keep report-ready JSON summaries, but do not commit binary model artifacts.
+models/*.pkl

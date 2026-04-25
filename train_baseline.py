@@ -1,116 +1,157 @@
-"""
-COMP1945 — Baseline agent: TF-IDF + Logistic Regression on combined_dataset.csv.
-Outputs: models/baseline_model.pkl, models/tfidf_vectorizer.pkl, models/baseline_metrics.json
-"""
+"""Train the TF-IDF + Logistic Regression baseline for fake-news detection."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    f1_score,
-    precision_score,
-    recall_score,
-)
+from sklearn.metrics import accuracy_score, classification_report, precision_recall_fscore_support
 from sklearn.model_selection import train_test_split
-
-ROOT = Path(__file__).resolve().parent
-DATA_PATH = ROOT / "data" / "combined_dataset.csv"
-MODEL_DIR = ROOT / "models"
+from sklearn.pipeline import Pipeline
 
 
-def train(csv_path: Path) -> Dict[str, Any]:
-    df = pd.read_csv(csv_path)
-    if "text" not in df.columns or "label" not in df.columns:
-        raise ValueError("combined_dataset.csv must have columns: text, label")
-    df = df.dropna(subset=["text", "label"])
-    X = df["text"].astype(str)
-    y = df["label"].astype(int)
+PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_DATASET = PROJECT_ROOT / "data" / "combined_dataset.csv"
+DEFAULT_MODEL_DIR = PROJECT_ROOT / "models"
+RANDOM_STATE = 42
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+
+def load_dataset(input_path: Path) -> pd.DataFrame:
+    if not input_path.exists():
+        raise FileNotFoundError(
+            f"Dataset not found: {input_path}. Run data_pipeline.py first after placing raw files in data/raw."
+        )
+
+    dataset = pd.read_csv(input_path)
+    required = {"text", "label"}
+    missing = required.difference(dataset.columns)
+    if missing:
+        raise ValueError(f"Dataset must contain columns {sorted(required)}. Missing: {sorted(missing)}")
+
+    cleaned = dataset.assign(
+        text=dataset["text"].astype("string").str.strip(),
+        label=dataset["label"].astype("string").str.upper().str.strip(),
+    )
+    cleaned = cleaned.loc[cleaned["text"].notna() & cleaned["text"].ne("") & cleaned["label"].isin(["REAL", "FAKE"])]
+    cleaned = cleaned.drop_duplicates(subset=["text", "label"]).reset_index(drop=True)
+
+    if cleaned["label"].nunique() < 2:
+        raise ValueError("Training requires both REAL and FAKE examples.")
+
+    min_class_size = int(cleaned["label"].value_counts().min())
+    if min_class_size < 2:
+        raise ValueError("Each class needs at least two rows for a stratified train/test split.")
+
+    return cleaned
+
+
+def make_pipeline(max_features: int) -> Pipeline:
+    return Pipeline(
+        steps=[
+            (
+                "tfidf",
+                TfidfVectorizer(
+                    lowercase=True,
+                    stop_words="english",
+                    max_features=max_features,
+                    ngram_range=(1, 2),
+                    sublinear_tf=True,
+                    min_df=2,
+                ),
+            ),
+            (
+                "classifier",
+                LogisticRegression(
+                    C=1.0,
+                    max_iter=1000,
+                    solver="lbfgs",
+                    class_weight="balanced",
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
     )
 
-    vectorizer = TfidfVectorizer(
-        max_features=50_000,
-        ngram_range=(1, 2),
-        sublinear_tf=True,
+
+def train_and_evaluate(
+    dataset: pd.DataFrame,
+    output_dir: Path = DEFAULT_MODEL_DIR,
+    test_size: float = 0.2,
+    max_features: int = 50_000,
+) -> dict[str, Any]:
+    x_train, x_test, y_train, y_test = train_test_split(
+        dataset["text"],
+        dataset["label"],
+        test_size=test_size,
+        random_state=RANDOM_STATE,
+        stratify=dataset["label"],
     )
-    X_tr = vectorizer.fit_transform(X_train)
-    X_te = vectorizer.transform(X_test)
 
-    clf = LogisticRegression(
-        C=1.0, max_iter=1000, solver="lbfgs", n_jobs=-1, random_state=42
+    pipeline = make_pipeline(max_features=max_features)
+    pipeline.fit(x_train, y_train)
+    predictions = pipeline.predict(x_test)
+
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        y_test,
+        predictions,
+        average="macro",
+        zero_division=0,
     )
-    clf.fit(X_tr, y_train)
-    pred = clf.predict(X_te)
-
-    acc = float(accuracy_score(y_test, pred))
-    prec_macro = float(precision_score(y_test, pred, average="macro", zero_division=0))
-    rec_macro = float(recall_score(y_test, pred, average="macro", zero_division=0))
-    f1_macro = float(f1_score(y_test, pred, average="macro", zero_division=0))
-    p_per = precision_score(y_test, pred, average=None, labels=[0, 1], zero_division=0)
-    r_per = recall_score(y_test, pred, average=None, labels=[0, 1], zero_division=0)
-    f1_per = f1_score(y_test, pred, average=None, labels=[0, 1], zero_division=0)
-
-    report = classification_report(
-        y_test, pred, labels=[0, 1], target_names=["fake", "real"], zero_division=0
-    )
-    print(report)
-
-    metrics: Dict[str, Any] = {
-        "accuracy": acc,
-        "precision_macro": prec_macro,
-        "recall_macro": rec_macro,
-        "f1_macro": f1_macro,
-        "per_class": {
-            "fake": {
-                "precision": float(p_per[0]),
-                "recall": float(r_per[0]),
-                "f1": float(f1_per[0]),
-            },
-            "real": {
-                "precision": float(p_per[1]),
-                "recall": float(r_per[1]),
-                "f1": float(f1_per[1]),
-            },
+    report = classification_report(y_test, predictions, output_dict=True, zero_division=0)
+    metrics: dict[str, Any] = {
+        "model": "TF-IDF + Logistic Regression",
+        "dataset_rows": int(len(dataset)),
+        "train_rows": int(len(x_train)),
+        "test_rows": int(len(x_test)),
+        "class_balance": {str(key): int(value) for key, value in dataset["label"].value_counts().sort_index().items()},
+        "accuracy": round(float(accuracy_score(y_test, predictions)), 4),
+        "macro_precision": round(float(precision), 4),
+        "macro_recall": round(float(recall), 4),
+        "macro_f1": round(float(f1), 4),
+        "classification_report": report,
+        "random_state": RANDOM_STATE,
+        "test_size": test_size,
+        "vectorizer": {
+            "max_features": max_features,
+            "ngram_range": [1, 2],
+            "sublinear_tf": True,
+            "stop_words": "english",
         },
-        "note": "Labels: 0=fake, 1=real. Stratified 80/20 split, random_state=42.",
     }
 
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(clf, MODEL_DIR / "baseline_model.pkl")
-    joblib.dump(vectorizer, MODEL_DIR / "tfidf_vectorizer.pkl")
-    with open(MODEL_DIR / "baseline_metrics.json", "w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2)
-    print(f"\nSaved model + vectorizer to {MODEL_DIR}")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipeline, output_dir / "baseline_pipeline.pkl")
+    joblib.dump(pipeline.named_steps["classifier"], output_dir / "baseline_model.pkl")
+    joblib.dump(pipeline.named_steps["tfidf"], output_dir / "tfidf_vectorizer.pkl")
+    (output_dir / "baseline_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return metrics
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train and evaluate a TF-IDF + Logistic Regression baseline.")
+    parser.add_argument("--input", type=Path, default=DEFAULT_DATASET, help="Path to combined_dataset.csv.")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_MODEL_DIR, help="Directory for model artifacts.")
+    parser.add_argument("--test-size", type=float, default=0.2, help="Held-out test split proportion.")
+    parser.add_argument("--max-features", type=int, default=50_000, help="Maximum TF-IDF features.")
+    return parser.parse_args()
+
+
 def main() -> None:
-    p = argparse.ArgumentParser()
-    p.add_argument(
-        "--data",
-        type=Path,
-        default=DATA_PATH,
-        help="Path to combined_dataset.csv",
+    args = parse_args()
+    dataset = load_dataset(args.input)
+    metrics = train_and_evaluate(
+        dataset=dataset,
+        output_dir=args.output_dir,
+        test_size=args.test_size,
+        max_features=args.max_features,
     )
-    args = p.parse_args()
-    if not args.data.exists():
-        print(f"Missing {args.data}. Run: python data_pipeline.py", file=sys.stderr)
-        sys.exit(1)
-    train(args.data)
+    print(json.dumps(metrics, indent=2))
 
 
 if __name__ == "__main__":
