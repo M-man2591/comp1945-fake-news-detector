@@ -1,121 +1,93 @@
-# COMP1945 Fake News Detector Prototype
+# News Sentinel — Fake News Detection (NLP + Interactive Demo)
 
-This folder contains Melvin Man's technical prototype for the COMP1945 fake-news detection project.
-It is designed to support the presentation and final report with concrete artifacts: a cached
-interactive demo, a dataset preprocessing pipeline, and a TF-IDF + Logistic Regression baseline.
+> First-stage AI fake-news detector built end-to-end — data pipeline, classical ML baseline, source-stratified evaluation, and a standalone browser demo.
+> Solo technical prototype for COMP1945 (HKUST AI for Everyone, 2026).
 
-## What Is Included
+**Stack:** Python 3 · pandas · scikit-learn · HTML/CSS/JS (no framework, no backend)
 
-- `frontend/fake-news-detector.html`: standalone LLM-style classroom demo with animated analysis.
-- `inference/demo_cache.json`: 12 short demo statements with verdicts, confidence, topics, and risk signals.
-- `data_pipeline.py`: pandas pipeline for LIAR + Kaggle preprocessing.
-- `train_baseline.py`: scikit-learn TF-IDF + Logistic Regression baseline.
-- `DATASET_README.txt`: dataset documentation for the final report submission.
-- `requirements.txt`: minimal Python dependencies.
+---
 
-## Quick Demo
+## Project Highlights
 
-Open this file directly in a browser:
+- **End-to-end ML pipeline** — preprocessing, training, evaluation, and packaging in ~600 lines of Python.
+- **TF-IDF + Logistic Regression baseline** — **89.7%** combined held-out accuracy, **0.896** macro F1.
+- **Source-stratified evaluation** — separate Kaggle (~**99.4%**) and LIAR (~**72.2%**) numbers so a single misleading headline metric is not the only story.
+- **Data-leakage audit** — flagged that ~99% of REAL articles in the Kaggle ISOT subset contain a literal `(Reuters)` source tag, so a one-line rule already reaches ~99.5% on that subset alone. The Kaggle / LIAR gap is not just hyperparameter tuning — it is the dataset.
+- **Standalone interactive demo** — 10 recent-style cases, animated multi-step "AI reasoning" reveal, 15-second audience window. Open one HTML file, no backend, no API key, no Wi-Fi required.
+
+---
+
+## Results (held-out test set, 80/20 stratified split, seed 42)
+
+| Slice                                            | Accuracy | Macro F1 |
+|--------------------------------------------------|---------:|---------:|
+| **Combined** (Kaggle + LIAR)                     | **0.897**| 0.896    |
+| Kaggle ISOT subset                               | ~0.994   | ~0.994   |
+| LIAR subset                                      | ~0.722   | ~0.721   |
+| Trivial `(Reuters) → REAL` rule (Kaggle subset)  | ~0.995   | —        |
+
+The honest fake-news number is the LIAR-only score, not the headline 89.7%. That is the entire reason this repo ships `evaluate_by_source.py`.
+
+---
+
+## Demo (no install required)
 
 ```bash
 open frontend/fake-news-detector.html
 ```
 
-The HTML file is intentionally standalone and does not require Wi-Fi, an API key, or a running
-server. It is designed for live classroom presentation alongside an external Kahoot game.
+Each of the 10 demo cases shows the model verdict, confidence, and a short reasoning paragraph. Verdicts and confidences are real `predict_proba` outputs from the trained `baseline_pipeline.pkl`, cached into `inference/demo_cache.json` so the demo is offline-deterministic.
 
-## Data Pipeline
+---
 
-The local project data currently lives outside the repo:
-
-- LIAR: `../LIAR-DATASET`
-- Kaggle: `../Fake News Detection Datasets`
-
-Run:
+## Reproducing the Numbers
 
 ```bash
-python data_pipeline.py \
-  --liar-dir "../LIAR-DATASET" \
-  --kaggle-dir "../Fake News Detection Datasets"
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# 1. Place raw data
+#    ../LIAR-DATASET/{train,valid,test}.tsv
+#    ../Fake News Detection Datasets/{True,Fake}.csv
+#    or repo-local: data/raw/{train,valid,test}.tsv + data/raw/{True,Fake}.csv
+
+python data_pipeline.py        # -> data/combined_dataset.csv + dataset_summary.json
+python train_baseline.py       # -> models/baseline_pipeline.pkl + baseline_metrics.json
+python evaluate_by_source.py   # -> models/evaluation_by_source.json (per-source metrics)
 ```
 
-Alternative repo-local layout:
+---
 
-```text
-data/raw/train.tsv
-data/raw/valid.tsv
-data/raw/test.tsv
-data/raw/True.csv
-data/raw/Fake.csv
+## Repository Layout
+
+```
+fake-news-detector/
+  data_pipeline.py            Cleans LIAR + Kaggle ISOT into one binary dataset
+  train_baseline.py           TF-IDF + Logistic Regression (stratified by label x source)
+  evaluate_by_source.py       Per-source accuracy + the (Reuters) tag baseline
+  frontend/
+    fake-news-detector.html   Standalone demo UI (no backend)
+  inference/
+    demo_cache.json           10 demo cases scored by the trained pipeline
+  data/
+    dataset_summary.json      Row counts and class balance (CSVs are gitignored)
+  models/
+    baseline_metrics.json     Held-out metrics (PKL artifacts gitignored)
+  DATASET_README.txt          Dataset documentation (sources, fields, limitations)
+  requirements.txt            Pinned dependencies
 ```
 
-Then run:
+---
 
-```bash
-python data_pipeline.py
-```
+## Honest Limitations
 
-Expected outputs:
+- **Text-only.** No external evidence retrieval or source credibility scoring.
+- **Dataset artifact.** The Kaggle `(Reuters)` tag inflates combined accuracy. The LIAR-only number is the more honest measure of the model.
+- **Older training distribution.** LIAR + Kaggle ISOT pre-date current AI / crypto / deepfake misinformation patterns. Recent demo cases test out-of-distribution behaviour but do not retrain the model.
+- **Binary collapse.** LIAR's six-class truthfulness scale is collapsed to REAL / FAKE, which removes nuance (e.g. "barely-true" → FAKE).
 
-- `data/cleaned_liar.csv`
-- `data/cleaned_kaggle.csv`
-- `data/combined_dataset.csv`
-- `data/dataset_summary.json`
+---
 
-## Baseline Model
+## Author
 
-After `data/combined_dataset.csv` exists, run:
-
-```bash
-python train_baseline.py
-```
-
-Expected outputs:
-
-- `models/baseline_pipeline.pkl`
-- `models/baseline_model.pkl`
-- `models/tfidf_vectorizer.pkl`
-- `models/baseline_metrics.json`
-
-Use `baseline_metrics.json` for presentation slides and the final report.
-
-Latest local run:
-
-- Dataset rows: 51,869
-- Class balance: 23,549 FAKE / 28,320 REAL
-- Accuracy: 0.8971
-- Macro Precision: 0.8959
-- Macro Recall: 0.8969
-- Macro F1: 0.8963
-
-These metrics are saved in `models/baseline_metrics.json`.
-
-## Instructor Feedback Response
-
-The instructor noted that the two datasets are comprehensive, but the project should connect older
-online training data to real-world contexts. The updated demo addresses this by adding recent-style
-test cases across public health, AI, climate, finance scams, technology rumors, politics, and public
-safety.
-
-The demo now labels each example by:
-
-- Text type: headline or article-style snippet.
-- Topic: public health, AI, climate, finance, technology, politics, or safety.
-- Time period: recent-style, historical, or dataset-style.
-- Risk signal: miracle cure framing, anonymous authority, urgency, conspiracy framing, or exaggerated risk.
-
-## Presentation Wording
-
-Suggested explanation:
-
-> The preprocessing and baseline model are implemented in Python. The demo shows how an end user
-> would interact with a fake-news scanner: input text, AI analysis, risk signals, confidence, and a
-> REAL/FAKE verdict. I also added recent-style examples to address the instructor's feedback about
-> connecting older datasets to current misinformation patterns.
-
-## Limitations
-
-This prototype is a preliminary model/demo, which matches the course guideline that a working
-model is not required but can be a bonus. Text-only fake-news classification is limited because
-real fact-checking often needs source verification, evidence retrieval, and up-to-date external
-knowledge.
+Built and maintained by [Melvin Man](https://github.com/M-man2591). Sole author of the data pipeline, the baseline model, the source-stratified evaluation utility, and the interactive demo.
