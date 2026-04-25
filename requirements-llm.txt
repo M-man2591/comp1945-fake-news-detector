@@ -1,0 +1,6 @@
+# Optional: local /predict with transformers (large download)
+-r requirements.txt
+transformers>=4.38.0
+huggingface-hub>=0.20.0
+torch>=2.0.0
+accelerate>=0.26.0

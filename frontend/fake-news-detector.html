@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fake News Detector — COMP1945 Group 26</title>
+  <style>
+    :root {
+      --bg: #1a0f2e;
+      --card: #2d1b4e;
+      --accent: #7c3aed;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: linear-gradient(145deg, #0f172a 0%, var(--bg) 50%, #1e1b4b 100%);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+    h1 { font-size: 2.2rem; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin-bottom: 1.5rem; font-size: 1.05rem; }
+    .screen { display: none; }
+    .screen.active { display: block; animation: fade 0.35s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .card {
+      background: var(--card);
+      border-radius: 1rem;
+      padding: 1.5rem 1.25rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .q-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; color: var(--muted); font-size: 0.9rem; }
+    .timer {
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: #fbbf24;
+    }
+    .statement {
+      font-size: 1.35rem;
+      line-height: 1.45;
+      min-height: 4.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    button {
+      font-size: 1.25rem;
+      font-weight: 700;
+      padding: 1.1rem;
+      border: none;
+      border-radius: 0.75rem;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.2s;
+    }
+    button:hover:not(:disabled) { transform: scale(1.02); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-real { background: var(--green); color: #052e16; }
+    .btn-fake { background: var(--red); color: #fff; }
+    .btn-go {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.35rem;
+      margin-top: 0.5rem;
+    }
+    .reveal {
+      margin-top: 1.25rem;
+      padding: 1rem;
+      border-radius: 0.75rem;
+      display: none;
+    }
+    .reveal.show { display: block; }
+    .reveal.real { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--green); }
+    .reveal.fake { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--red); }
+    .verdict-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+    .bar-wrap {
+      height: 10px; background: rgba(0,0,0,0.3); border-radius: 5px; overflow: hidden; margin: 0.5rem 0 0.75rem; max-width: 280px;
+    }
+    .bar { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.95rem; }
+    th, td { padding: 0.6rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    th { color: var(--muted); font-weight: 600; }
+    .try-box { margin-top: 1.5rem; }
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #0f172a;
+      color: var(--text);
+      padding: 0.75rem;
+      font-size: 1rem;
+    }
+    .msg { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Pre-computed for offline demo; same as inference/demo_cache.json -->
+    <script>
+      const DEMO_DATA = [
+        {"id":1,"ground_truth":"FAKE","statement":"Scientists confirm that drinking bleach cures COVID-19.","verdict":"FAKE","confidence":98,"reasoning":"Dangerous health misinformation; no credible medical body endorses ingesting bleach as a disease cure.","source":"pre_computed"},
+        {"id":2,"ground_truth":"REAL","statement":"NASA's James Webb Space Telescope captured images of galaxies 13 billion light-years away.","verdict":"REAL","confidence":94,"reasoning":"Consistent with mainstream science reporting on JWST deep-field observations of high-redshift galaxies.","source":"pre_computed"},
+        {"id":3,"ground_truth":"FAKE","statement":"The government has been secretly adding mind-control chemicals to tap water since 1985.","verdict":"FAKE","confidence":96,"reasoning":"Classic unfalsifiable conspiracy trope without verifiable evidence or peer-reviewed support.","source":"pre_computed"},
+        {"id":4,"ground_truth":"REAL","statement":"WHO declared COVID-19 a global pandemic on March 11, 2020.","verdict":"REAL","confidence":99,"reasoning":"Well-documented WHO announcement on the date given, matching public health records.","source":"pre_computed"},
+        {"id":5,"ground_truth":"FAKE","statement":"Studies show that 5G towers cause autism in children under 5.","verdict":"FAKE","confidence":95,"reasoning":"No scientific basis linking 5G to autism; framing matches common technology-panic misinformation.","source":"pre_computed"}
+      ];
+    </script>
+
+    <section id="home" class="screen active">
+      <h1>Fake News Detector</h1>
+      <p class="sub">COMP1945 Group 26 · AI prototype (Kahoot-style quiz + optional API)</p>
+      <div class="card">
+        <p>Five rounds. You guess REAL 🟢 or FAKE 🔴 in 10 seconds, then we reveal the model verdict (pre-cached for a reliable live demo).</p>
+        <button class="btn-go" id="btnStart">Start quiz</button>
+      </div>
+    </section>
+
+    <section id="quiz" class="screen">
+      <h1>Round <span id="roundNum">1</span> / 5</h1>
+      <p class="sub">What do you think?</p>
+      <div class="card">
+        <div class="q-meta">
+          <span>Demo mode · <span id="sourceTag">pre_computed</span></span>
+          <span class="timer" id="timer">10</span>
+        </div>
+        <p class="statement" id="qText"></p>
+        <div class="btns">
+          <button type="button" class="btn-real" id="btnR">REAL 🟢</button>
+          <button type="button" class="btn-fake" id="btnF">FAKE 🔴</button>
+        </div>
+        <div class="reveal" id="reveal">
+          <div class="verdict-row">
+            <span>Model says:</span>
+            <span class="badge" id="vBadge">FAKE</span>
+            <span id="vConf">Confidence: 0%</span>
+          </div>
+          <div class="bar-wrap"><div class="bar" id="vBar" style="width:0%"></div></div>
+          <p id="vReason" style="margin:0; font-size:0.95rem; color:var(--muted)"></p>
+          <p class="msg" id="compareMsg"></p>
+          <button class="btn-go" id="btnNext" type="button" style="display:none; margin-top:0.75rem">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="board" class="screen">
+      <h1>Scoreboard</h1>
+      <p class="sub">Your quick guesses vs ground truth (for discussion only)</p>
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Your guess</th><th>Actual</th><th>Model</th></tr>
+          </thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+        <p class="msg" id="summary"></p>
+        <button class="btn-go" id="btnHome" type="button">Back to home</button>
+      </div>
+      <div class="card try-box">
+        <h2 style="margin-top:0; font-size:1.1rem">Try your own (needs API on localhost:8000)</h2>
+        <textarea id="ownText" placeholder="Paste a short news headline or statement..."></textarea>
+        <button class="btn-go" id="btnPredict" type="button" style="margin-top:0.75rem">Classify (POST /predict)</button>
+        <pre id="ownOut" style="color:var(--muted); white-space:pre-wrap; font-size:0.9rem;"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    let idx = 0, timer = null, seconds = 10, userGuess = null, locked = false;
+    const results = [];
+
+    const el = (id) => document.getElementById(id);
+    const show = (id) => {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      el(id).classList.add("active");
+    };
+
+    el("btnStart").onclick = () => { idx = 0; results.length = 0; loadQuestion(); show("quiz"); };
+    el("btnHome").onclick = () => show("home");
+
+    function loadQuestion() {
+      const q = DEMO_DATA[idx];
+      el("roundNum").textContent = String(idx + 1);
+      el("qText").textContent = q.statement;
+      el("sourceTag").textContent = q.source || "pre_computed";
+      el("reveal").classList.remove("show", "real", "fake");
+      el("btnNext").style.display = "none";
+      el("btnR").disabled = false;
+      el("btnF").disabled = false;
+      el("vBar").style.width = "0%";
+      el("compareMsg").textContent = "";
+      userGuess = null;
+      locked = false;
+      seconds = 10;
+      el("timer").textContent = String(seconds);
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        seconds -= 1;
+        el("timer").textContent = String(Math.max(0, seconds));
+        if (seconds <= 0) {
+          clearInterval(timer);
+          timer = null;
+          reveal();
+        }
+      }, 1000);
+    }
+
+    function reveal() {
+      if (locked) return;
+      locked = true;
+      if (timer) { clearInterval(timer); timer = null; }
+      el("btnR").disabled = true;
+      el("btnF").disabled = true;
+      const q = DEMO_DATA[idx];
+      const isReal = q.verdict === "REAL";
+      const box = el("reveal");
+      box.classList.add("show", isReal ? "real" : "fake");
+      el("vBadge").textContent = q.verdict;
+      el("vBadge").style.background = isReal ? "var(--green)" : "var(--red)";
+      el("vConf").textContent = "Confidence: " + q.confidence + "%";
+      el("vBar").style.width = q.confidence + "%";
+      el("vBar").style.background = isReal ? "var(--green)" : "var(--red)";
+      el("vReason").textContent = q.reasoning || "";
+      if (userGuess) {
+        const match = userGuess === q.ground_truth;
+        el("compareMsg").textContent = match
+          ? "You matched the labeled class (" + q.ground_truth + ")."
+          : "Labeled as " + q.ground_truth + " — good discussion point.";
+      } else {
+        el("compareMsg").textContent = "No guess recorded — still showed model output.";
+      }
+      results.push({
+        n: idx + 1,
+        user: userGuess || "—",
+        truth: q.ground_truth,
+        model: q.verdict
+      });
+      el("btnNext").style.display = "block";
+    }
+
+    el("btnR").onclick = () => { if (locked) return; userGuess = "REAL"; reveal(); };
+    el("btnF").onclick = () => { if (locked) return; userGuess = "FAKE"; reveal(); };
+    el("btnNext").onclick = () => {
+      idx += 1;
+      if (idx >= DEMO_DATA.length) {
+        const tb = el("boardBody");
+        tb.innerHTML = results.map(r =>
+          "<tr><td>" + r.n + "</td><td>" + r.user + "</td><td>" + r.truth + "</td><td>" + r.model + "</td></tr>"
+        ).join("");
+        const ok = results.filter((r) => r.user === r.truth).length;
+        el("summary").textContent = "Rounds with matching guess to label: " + ok + " / " + results.length;
+        show("board");
+        return;
+      }
+      loadQuestion();
+    };
+
+    el("btnPredict").onclick = async () => {
+      const t = el("ownText").value.trim();
+      el("ownOut").textContent = "";
+      if (!t) return;
+      try {
+        const res = await fetch(API + "/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: t })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const j = await res.json();
+        el("ownOut").textContent = JSON.stringify(j, null, 2);
+      } catch (e) {
+        el("ownOut").textContent = "API error: " + e + "\n(Start: uvicorn main:app --port 8000 in project folder.)";
+      }
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+[
+  {
+    "id": 1,
+    "ground_truth": "FAKE",
+    "statement": "Scientists confirm that drinking bleach cures COVID-19.",
+    "verdict": "FAKE",
+    "confidence": 98,
+    "reasoning": "Dangerous health misinformation; no credible medical body endorses ingesting bleach as a disease cure.",
+    "source": "pre_computed"
+  },
+  {
+    "id": 2,
+    "ground_truth": "REAL",
+    "statement": "NASA's James Webb Space Telescope captured images of galaxies 13 billion light-years away.",
+    "verdict": "REAL",
+    "confidence": 94,
+    "reasoning": "Consistent with mainstream science reporting on JWST deep-field observations of high-redshift galaxies.",
+    "source": "pre_computed"
+  },
+  {
+    "id": 3,
+    "ground_truth": "FAKE",
+    "statement": "The government has been secretly adding mind-control chemicals to tap water since 1985.",
+    "verdict": "FAKE",
+    "confidence": 96,
+    "reasoning": "Classic unfalsifiable conspiracy trope without verifiable evidence or peer-reviewed support.",
+    "source": "pre_computed"
+  },
+  {
+    "id": 4,
+    "ground_truth": "REAL",
+    "statement": "WHO declared COVID-19 a global pandemic on March 11, 2020.",
+    "verdict": "REAL",
+    "confidence": 99,
+    "reasoning": "Well-documented WHO announcement on the date given, matching public health records.",
+    "source": "pre_computed"
+  },
+  {
+    "id": 5,
+    "ground_truth": "FAKE",
+    "statement": "Studies show that 5G towers cause autism in children under 5.",
+    "verdict": "FAKE",
+    "confidence": 95,
+    "reasoning": "No scientific basis linking 5G to autism; framing matches common technology-panic misinformation.",
+    "source": "pre_computed"
+  }
+]

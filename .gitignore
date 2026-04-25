@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/raw/**
+!data/raw/.gitkeep
+models/*.pkl
+models/baseline_metrics.json
+.pytest_cache/
+.DS_Store
+.env
+*.log
