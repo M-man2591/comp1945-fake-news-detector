@@ -83,10 +83,10 @@ Recommended Kahoot timer: 20 seconds for short headline questions, 30 seconds fo
 
 | # | Question | Correct Answer |
 | --- | --- | --- |
-| 1 | Viral post claims a single herbal drink can cure COVID-19 overnight. | FAKE |
+| 1 | Wellness influencer claims a 7-day juice fast permanently cures type-2 diabetes, no medication needed. | FAKE |
 | 2 | NASA reports that the James Webb Space Telescope observed extremely distant early galaxies. | REAL |
 | 3 | New study proves 5G towers cause autism in children, according to anonymous scientists. | FAKE |
-| 4 | WHO declared COVID-19 a global pandemic on March 11, 2020. | REAL |
+| 4 | The World Health Organization said on Monday that it had updated its guidance on antimicrobial resistance, citing rising drug-resistant infections in hospitals. | REAL |
 | 5 | Leaked memo shows governments have secretly added mind-control chemicals to tap water for decades. | FAKE |
 | 6 | Global climate agencies report that recent years rank among the warmest on record. | REAL |
 | 7 | Central bank confirms everyone will receive free cryptocurrency if they register today. | FAKE |

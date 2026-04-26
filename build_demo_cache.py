@@ -18,7 +18,7 @@ DEMO_QUESTIONS: list[dict[str, str | int]] = [
     {
         "id": 1,
         "ground_truth": "FAKE",
-        "statement": "Scientists confirm that drinking bleach cures COVID-19.",
+        "statement": "Wellness influencer claims a 7-day juice fast permanently cures type-2 diabetes, no medication needed.",
     },
     {
         "id": 2,
@@ -33,7 +33,7 @@ DEMO_QUESTIONS: list[dict[str, str | int]] = [
     {
         "id": 4,
         "ground_truth": "REAL",
-        "statement": "WHO declared COVID-19 a global pandemic on March 11, 2020.",
+        "statement": "The World Health Organization said on Monday that it had updated its guidance on antimicrobial resistance, citing rising drug-resistant infections in hospitals.",
     },
     {
         "id": 5,

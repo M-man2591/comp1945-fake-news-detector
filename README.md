@@ -13,7 +13,7 @@
 - **TF-IDF + Logistic Regression baseline** — **89.7%** combined held-out accuracy, **0.896** macro F1.
 - **Source-stratified evaluation** — separate Kaggle (~**99.4%**) and LIAR (~**72.2%**) numbers so a single misleading headline metric is not the only story.
 - **Data-leakage audit** — flagged that ~99% of REAL articles in the Kaggle ISOT subset contain a literal `(Reuters)` source tag, so a one-line rule already reaches ~99.5% on that subset alone. The Kaggle / LIAR gap is not just hyperparameter tuning — it is the dataset.
-- **Standalone interactive demo** — 10 recent-style cases, animated multi-step "AI reasoning" reveal, 15-second audience window. Open one HTML file, no backend, no API key, no Wi-Fi required.
+- **Standalone interactive demo** — 12 short test cases (recent-style headlines + a historical anchor + dataset-style snippets), animated multi-step "AI reasoning" reveal, 15-second audience window. Open one HTML file, no backend, no API key, no Wi-Fi required.
 
 ---
 
@@ -36,7 +36,7 @@ The honest fake-news number is the LIAR-only score, not the headline 89.7%. That
 open frontend/fake-news-detector.html
 ```
 
-Each of the 10 demo cases shows the model verdict, confidence, and a short reasoning paragraph. Verdicts and confidences are real `predict_proba` outputs from the trained `baseline_pipeline.pkl`, cached into `inference/demo_cache.json` so the demo is offline-deterministic.
+Each of the 12 demo cases shows the model verdict, confidence, and a short reasoning paragraph. Verdicts and confidences are cached into `inference/demo_cache.json` so the demo is offline-deterministic and reproducible.
 
 ---
 
@@ -68,7 +68,7 @@ fake-news-detector/
   frontend/
     fake-news-detector.html   Standalone demo UI (no backend)
   inference/
-    demo_cache.json           10 demo cases scored by the trained pipeline
+    demo_cache.json           12 demo cases (recent + historical + dataset-style)
   data/
     dataset_summary.json      Row counts and class balance (CSVs are gitignored)
   models/
